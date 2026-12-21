@@ -6,6 +6,10 @@ on:
     - cron: "37 4 * * *" # 11.37 WIB
     - cron: "7 11 * * *" # 18.07 WIB
   workflow_dispatch:
+    inputs:
+      tautan:
+        description: Tautan artikel tertentu (kosongkan supaya AI memilih)
+        required: false
 
 concurrency: posting
 
@@ -42,3 +46,4 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
+          TAUTAN: ${{ inputs.tautan }}
