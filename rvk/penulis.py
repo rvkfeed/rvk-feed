@@ -29,6 +29,7 @@ class Poin(BaseModel):
 
 class Naskah(BaseModel):
     topik: Literal["FILM", "TV", "MUSIK", "K-POP", "SEPAK BOLA", "SNEAKER", "FASHION", "VIRAL"]
+    alasan_risiko: str
     risiko: Literal["rendah", "tinggi"]
     judul: str
     subjudul: str
@@ -69,7 +70,8 @@ Tulis naskah carousel 3 slide dari materi.
 - isi_penutup: paling banyak 30 kata, diakhiri satu pertanyaan untuk pembaca.
 - caption: 2 sampai 4 kalimat, tanpa hashtag dan tanpa baris sumber.
 - hashtag: 3 sampai 5, masing-masing diawali #.
-- risiko: "tinggi" kalau menyangkut kematian, kecelakaan, kesehatan, atau kontroversi; selain itu "rendah".
+- risiko: "tinggi" kalau pokok beritanya, atau isi naskahmu, tentang kematian, kecelakaan, penyakit, cedera parah, kekerasan, kasus hukum, pelecehan, diskriminasi, atau kehidupan pribadi seseorang. "rendah" untuk rekor, rilis, hasil pertandingan, kekalahan, kritik atas permainan, dan pergantian pelatih. Kalau materi hanya menyinggung hal sensitif sambil lalu, jangan masukkan ke naskah dan tetap isi "rendah".
+- alasan_risiko: satu kalimat pendek yang menyebut dasar penilaian itu.
 - Untuk pertandingan, tulis skor dan nama tim persis seperti di materi."""
 
 ATURAN_CEK = DASAR + """
@@ -126,14 +128,21 @@ class Penulis:
         return periksa(naskah, materi) or self._minta(
             ATURAN_CEK, f"<materi>\n{materi}\n</materi>\n<naskah>\n{naskah.model_dump_json()}\n</naskah>", Temuan).masalah
 
+    def _naskah(self, pesan: str) -> Naskah:
+        """Naskah berisiko langsung ditolak supaya pemeriksaan fakta tidak dibayar percuma."""
+        n = self._minta(ATURAN_TULIS, pesan, Naskah)
+        if n.risiko == "tinggi":
+            raise GagalMenulis(f"Berita berisiko tinggi, tidak diterbitkan otomatis. {n.alasan_risiko}")
+        return n
+
     def tulis(self, bahan: list[tuple[Berita, Artikel]]) -> Naskah:
         materi = susun_materi(bahan)
         pesan = f"<materi>\n{materi}\n</materi>"
-        naskah = self._minta(ATURAN_TULIS, pesan, Naskah)
+        naskah = self._naskah(pesan)
         salah = self._salah(naskah, materi)
         if salah:
             ulang = f"{pesan}\n\nNaskah sebelumnya:\n{naskah.model_dump_json()}\n\nPerbaiki masalah ini:\n- " + "\n- ".join(salah)
-            naskah = self._minta(ATURAN_TULIS, ulang, Naskah)
+            naskah = self._naskah(ulang)
             salah = self._salah(naskah, materi)
             if salah:
                 raise GagalMenulis("Naskah tidak lolos pemeriksaan: " + "; ".join(salah))
