@@ -1,0 +1,33 @@
+name: Cek tanpa menerbitkan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Cek kunci Claude (gratis)
+        run: python -c "import anthropic; print('Kunci berlaku untuk', anthropic.Anthropic().models.retrieve('claude-opus-5-5').id)"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Pengujian
+        run: python -m pytest -q
+      - name: Buat satu draf
+        run: python buat_draf.py
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: draf
+          path: draf/
