@@ -90,11 +90,24 @@ def buat(penulis: Penulis, utama, terkait, folder: Path, sekarang: datetime, amb
     return tujuan, naskah.topik
 
 
-def jalankan(penulis: Penulis, folder: Path, sekarang: datetime, feeds=sumber.FEEDS, ambil=sumber.unduh) -> Path | None:
+def jalankan(penulis: Penulis, folder: Path, sekarang: datetime, feeds=sumber.FEEDS, ambil=sumber.unduh,
+             khusus: list[str] = []) -> Path | None:
+    """`khusus` berisi tautan artikel tentang satu peristiwa, untuk menulis berita itu walau pernah terbit."""
     riwayat = sumber.Riwayat(folder / "riwayat.json")
     berita, gagal = sumber.ambil_semua(sekarang, feeds, ambil)
     for g in gagal:
         print("Sumber gagal:", g)
+
+    if khusus:
+        ada = {b.tautan: b for b in berita}
+        pilihan = [ada[t] for t in khusus if t in ada]
+        if not pilihan:
+            raise GagalMenulis("Berita yang diminta tidak ada lagi di RSS 24 jam terakhir.")
+        print("Diminta:", pilihan[0].judul)
+        tujuan, topik = buat(penulis, pilihan[0], pilihan[1:], folder, sekarang, ambil, riwayat.tata)
+        riwayat.catat(*khusus, topik=topik)
+        print(f"Draf siap: {tujuan}  biaya AI US${penulis.biaya:.3f}")
+        return tujuan
 
     for _ in range(MAKS_COBA):
         berita = [b for b in berita if not riwayat.sudah(b.tautan)]
@@ -123,7 +136,8 @@ def main() -> int:
     folder = SINI / "draf"
     folder.mkdir(exist_ok=True)
     try:
-        tujuan = jalankan(Penulis(klien()), folder, datetime.now(timezone.utc))
+        tujuan = jalankan(Penulis(klien()), folder, datetime.now(timezone.utc),
+                          khusus=os.environ.get("TAUTAN", "").split())
         if tujuan and "--terbitkan" in sys.argv[1:]:
             print("Terbit di Instagram, nomor media", unggah_draf(tujuan, folder / "riwayat.json"))
     except GagalMenulis as e:
