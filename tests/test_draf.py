@@ -61,7 +61,7 @@ def test_artikel_tidak_terbaca(tmp_path):
 
 def test_menyerah_setelah_tiga_berita(tmp_path):
     satu = Pilihan(nomor=1, terkait=[], alasan="")
-    bahaya = [satu, naskah(risiko="tinggi"), Temuan(masalah=[])]
+    bahaya = [satu, naskah(risiko="tinggi")]
 
     def banyak(url):
         return rss(*((f"Berita {i}", f"http://a/{i}", 1) for i in range(5))) if url == "feed" else ambil(url)
@@ -85,7 +85,7 @@ def test_teks_panjang_tetap_muat(tmp_path, topik):
 
 def test_risiko_tinggi_diganti_berita_lain(tmp_path):
     satu = Pilihan(nomor=1, terkait=[], alasan="")
-    k = Klien(satu, naskah(risiko="tinggi"), Temuan(masalah=[]), satu, naskah(topik="SEPAK BOLA"), Temuan(masalah=[]))
+    k = Klien(satu, naskah(risiko="tinggi"), satu, naskah(topik="SEPAK BOLA"), Temuan(masalah=[]))
     hasil = jalankan(Penulis(k), tmp_path, KINI, FEED, ambil)
     assert json.loads((hasil / "draf.json").read_text("utf-8"))["tautan"] == ["http://a/2"]
     assert json.loads((tmp_path / "riwayat.json").read_text("utf-8"))["topik"] == ["SEPAK BOLA"]

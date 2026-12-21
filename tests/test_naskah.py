@@ -21,7 +21,7 @@ def rss(*item):
 
 def naskah(**ubah):
     d = dict(
-        topik="FILM", risiko="rendah", judul="Avengers: Doomsday pecahkan rekor pembukaan Amerika",
+        topik="FILM", alasan_risiko="", risiko="rendah", judul="Avengers: Doomsday pecahkan rekor pembukaan Amerika",
         subjudul="US$365 juta dalam satu akhir pekan.",
         poin=[Poin(sorotan="US$365 juta", keterangan="Pendapatan akhir pekan perdana."),
               Poin(sorotan="US$1,2 miliar", keterangan="Rekor global milik Endgame.")],
