@@ -57,6 +57,13 @@ def _nama(url: str) -> str:
     return unquote(urlparse(url).path).rsplit("/", 1)[-1].lower()
 
 
+def _besar(url: str) -> str:
+    """Meminta ukuran lebih besar dari situs yang memang menyediakannya lewat alamat foto."""
+    if "akcdn.detik.net.id/" in url or "/wp-content/uploads/" in url:
+        return re.sub(r"\?w=\d+(&h=\d+)?(&crop=1)?", "?w=1200", url)
+    return url
+
+
 def urai(isi: str, dasar: str) -> Artikel:
     p = _Pembaca(dasar)
     p.feed(isi)
@@ -68,7 +75,7 @@ def urai(isi: str, dasar: str) -> Artikel:
     for f in (mirip or p.utama[:1]):
         if _nama(f) not in dilihat:
             dilihat.add(_nama(f))
-            foto.append(f)
+            foto.append(_besar(f))
     return Artikel("\n".join(dict.fromkeys(p.paragraf))[:MAKS_TEKS], foto[:3])
 
 

@@ -93,6 +93,7 @@ class Riwayat:
         self.path = Path(path)
         isi = json.loads(self.path.read_text("utf-8")) if self.path.exists() else {}
         self.tautan, self.topik = isi.get("tautan", []), isi.get("topik", [])
+        self.tata = isi.get("tata", "bawah")  # letak kotak judul untuk sampul berikutnya
 
     def sudah(self, tautan: str) -> bool:
         return tautan in self.tautan
@@ -100,5 +101,6 @@ class Riwayat:
     def catat(self, *tautan: str, topik: str | None = None) -> None:
         if topik:
             self.topik = (self.topik + [topik])[-6:]
+            self.tata = "tengah" if self.tata == "bawah" else "bawah"
         self.tautan = (self.tautan + [t for t in tautan if t not in self.tautan])[-2000:]
-        self.path.write_text(json.dumps({"topik": self.topik, "tautan": self.tautan}, indent=0), "utf-8")
+        self.path.write_text(json.dumps({"topik": self.topik, "tata": self.tata, "tautan": self.tautan}, indent=0), "utf-8")
