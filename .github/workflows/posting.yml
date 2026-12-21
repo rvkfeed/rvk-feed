@@ -1,0 +1,44 @@
+name: Posting RVK Feed
+
+on:
+  schedule: # jam UTC; WIB = UTC + 7
+    - cron: "37 23 * * *" # 06.37 WIB
+    - cron: "37 4 * * *" # 11.37 WIB
+    - cron: "7 11 * * *" # 18.07 WIB
+  workflow_dispatch:
+
+concurrency: posting
+
+permissions:
+  contents: write
+
+jobs:
+  posting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Cek token Instagram (gratis, sebelum memakai Claude)
+        run: |
+          python - <<'PY'
+          import os
+          from rvk.unggah import AKUN, IG, VERSI, panggil
+          data = panggil("GET", f"{IG}/{VERSI}/me/assigned_instagram_accounts?fields=id,username", os.environ["IG_TOKEN"])["data"]
+          nama = [a.get("username") for a in data]
+          print("Akun yang bisa dipakai token ini:", nama)
+          assert AKUN in nama, f"Token ini tidak punya akses ke @{AKUN}"
+          PY
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+      - run: python buat_draf.py --terbitkan
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
