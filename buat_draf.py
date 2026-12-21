@@ -9,13 +9,16 @@ from pathlib import Path
 import anthropic
 
 from rvk import artikel, sumber
-from rvk.gambar import TOPIK_FOTO, render
-from rvk.penulis import GagalMenulis, Penulis
+from rvk.gambar import Foto, render
+from rvk.penulis import GagalMenulis, Penulis, jenis_gambar
 from rvk.unggah import GagalUnggah, unggah_draf
 
 SINI = Path(__file__).resolve().parent
 MAKS_COBA = 3
 MIN_TEKS = 200
+MIN_FOTO = 15_000  # byte; di bawah ini biasanya ikon atau gambar mini
+MAKS_FOTO = 3_500_000  # byte; batas aman untuk dikirim ke Claude
+MAKS_NILAI = 4
 KUNCI = Path.home() / ".rvkfeed-kunci.txt"  # di luar folder proyek supaya tidak ikut terunggah
 
 
@@ -25,22 +28,39 @@ def klien() -> anthropic.Anthropic:
     return anthropic.Anthropic()
 
 
-def simpan_foto(alamat: list[str], folder: Path, ambil=sumber.unduh) -> list[Path]:
+def ambil_foto(alamat: list[str], ambil=sumber.unduh) -> list[tuple[str, bytes]]:
     hasil = []
-    for i, url in enumerate(alamat):
+    for url in dict.fromkeys(alamat):
         try:
             isi = ambil(url)
         except Exception as e:
             print(f"Foto dilewati ({e})")
             continue
-        if isi[:3] == b"\xff\xd8\xff" or isi[:4] == b"\x89PNG" or isi[8:12] == b"WEBP":
-            f = folder / f"foto-{i}"
-            f.write_bytes(isi)
-            hasil.append(f)
-    return hasil
+        if jenis_gambar(isi) and MIN_FOTO <= len(isi) <= MAKS_FOTO and isi not in [i for _, i in hasil]:
+            hasil.append((url, isi))
+    return hasil[:MAKS_NILAI]
 
 
-def buat(penulis: Penulis, utama, terkait, folder: Path, sekarang: datetime, ambil) -> tuple[Path, str]:
+def pilih_foto(penulis: Penulis, naskah, foto: list[tuple[str, bytes]], folder: Path) -> tuple[list[Foto], list[str]]:
+    """Foto yang cocok dengan berita. Kalau tidak ada, sampul memakai maskot."""
+    if not foto:
+        return [], []
+    try:
+        nilai = penulis.nilai_foto(naskah, [isi for _, isi in foto])
+    except GagalMenulis as e:
+        print("Foto tidak dipakai:", e)
+        return [], []
+    hasil, asal = [], []
+    for n in nilai:
+        url, isi = foto[n.nomor - 1]
+        f = folder / f"foto-{n.nomor}"
+        f.write_bytes(isi)
+        hasil.append(Foto(f, min(100, max(0, n.fokus_x)), min(100, max(0, n.fokus_y)), not n.aman_dipotong))
+        asal.append(url)
+    return hasil, asal
+
+
+def buat(penulis: Penulis, utama, terkait, folder: Path, sekarang: datetime, ambil, tata: str) -> tuple[Path, str]:
     bahan = []
     for b in [utama, *terkait[:2]]:
         try:
@@ -53,17 +73,19 @@ def buat(penulis: Penulis, utama, terkait, folder: Path, sekarang: datetime, amb
 
     naskah = penulis.tulis(bahan)
     nama_sumber = ", ".join(dict.fromkeys(b.sumber for b, _ in bahan))
-    asal = next(((b, a.foto) for b, a in bahan if a.foto), None) if naskah.topik in TOPIK_FOTO else None
+    # Foto berseling antarartikel supaya sampulnya tidak berasal dari satu sumber saja.
+    alamat = [a.foto[i] for i in range(3) for _, a in bahan if i < len(a.foto)]
     tujuan = folder / f"{sekarang:%Y%m%d-%H%M}"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        foto = simpan_foto(asal[1], Path(tmp), ambil) if asal else []
-        render(naskah, nama_sumber, foto, f"via {asal[0].sumber}" if foto else "", tujuan)
+        foto, asal = pilih_foto(penulis, naskah, ambil_foto(alamat, ambil), Path(tmp))
+        print(f"Foto: {len(foto)} dipakai, kotak judul di {tata}")
+        render(naskah, nama_sumber, foto, tata, tujuan)
 
     (tujuan / "caption.txt").write_text(
-        f"{naskah.caption}\n\nSumber: {nama_sumber}\n\n{' '.join(naskah.hashtag)}\n", "utf-8")
+        f"{naskah.caption}\n\nCourtesy of {nama_sumber}\n\n{' '.join(naskah.hashtag)}\n", "utf-8")
     (tujuan / "draf.json").write_text(json.dumps({
         "naskah": naskah.model_dump(), "tautan": [b.tautan for b, _ in bahan],
-        "asal_foto": asal[1] if foto else [], "biaya_usd": round(penulis.biaya, 4),
+        "asal_foto": asal, "tata": tata, "biaya_usd": round(penulis.biaya, 4),
     }, ensure_ascii=False, indent=2), "utf-8")
     return tujuan, naskah.topik
 
@@ -86,7 +108,7 @@ def jalankan(penulis: Penulis, folder: Path, sekarang: datetime, feeds=sumber.FE
         print(f"Dipilih: {utama.judul} ({utama.sumber}). {alasan}")
         tautan = [utama.tautan, *(b.tautan for b in terkait)]
         try:
-            tujuan, topik = buat(penulis, utama, terkait, folder, sekarang, ambil)
+            tujuan, topik = buat(penulis, utama, terkait, folder, sekarang, ambil, riwayat.tata)
         except GagalMenulis as e:
             print("Dilewati:", e)
             riwayat.catat(*tautan)
