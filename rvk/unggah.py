@@ -2,14 +2,13 @@
 import base64
 import json
 import os
-import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-IG = "https://graph.instagram.com"
+IG = "https://graph.facebook.com"  # Instagram API dengan Unified Login
 VERSI = "v27.0"
 AKUN = "rvkfeed"
 
@@ -52,10 +51,11 @@ def simpan_github(berkas: Path, jalur: str, repo: str, token: str, panggil=pangg
 
 def terbitkan(gambar: list[str], caption: str, token: str, panggil=panggil, tidur=time.sleep) -> str:
     dasar = f"{IG}/{VERSI}"
-    saya = panggil("GET", f"{dasar}/me?fields=user_id,username", token)
-    if saya["username"] != AKUN:
-        raise GagalUnggah(f"Token ini milik @{saya['username']}, bukan @{AKUN}. Tidak ada yang diunggah.")
-    media = f"{dasar}/{saya['user_id']}/media"
+    # Satu token bisa mencakup beberapa akun, jadi akunnya dicari berdasarkan nama.
+    akun = {a["username"]: a["id"] for a in panggil("GET", f"{dasar}/me/assigned_instagram_accounts?fields=id,username", token)["data"]}
+    if AKUN not in akun:
+        raise GagalUnggah(f"Token ini tidak punya akses ke @{AKUN}. Tidak ada yang diunggah.")
+    media = f"{dasar}/{akun[AKUN]}/media"
 
     def tunggu(wadah: str) -> str:
         for _ in range(30):
@@ -85,12 +85,3 @@ def unggah_draf(folder: Path, riwayat: Path, env=os.environ, simpan=simpan_githu
     simpan(riwayat, "draf/riwayat.json", repo, gh)
     alamat = [simpan(folder / f"slide-{i}.jpg", f"gambar/{folder.name}/slide-{i}.jpg", repo, gh) for i in (1, 2, 3)]
     return terbit(alamat, (folder / "caption.txt").read_text("utf-8").strip(), env["IG_TOKEN"])
-
-
-if __name__ == "__main__":  # perbarui token; hasilnya langsung disalurkan ke "gh secret set"
-    q = urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": os.environ["IG_TOKEN"]})
-    try:
-        baru = panggil("GET", f"{IG}/refresh_access_token?{q}", os.environ["IG_TOKEN"])["access_token"]
-    except (GagalUnggah, OSError) as e:
-        sys.exit(f"Token gagal diperbarui: {e}")
-    sys.stdout.write(baru)
