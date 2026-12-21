@@ -98,7 +98,8 @@ class Instagram:
 
     def __call__(self, metode, url, token, data=None):
         if metode == "GET":
-            return {"user_id": "7", "username": self.akun} if "/me?" in url else {"status_code": self.status}
+            return {"data": [{"id": "9", "username": "lain"}, {"id": "7", "username": self.akun}]} if "/me/assigned" in url else {"status_code": self.status}
+        assert "/7/media" in url
         self.kirim.append((url.rsplit("/", 1)[-1], data))
         if self.putus and url.endswith("media_publish"):
             raise TimeoutError("lama")
