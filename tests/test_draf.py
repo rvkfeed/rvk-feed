@@ -151,3 +151,12 @@ def test_karakter_khusus():
 
 def test_skor_tidak_terpenggal():
     assert "2\u2060-\u20603" in susun(naskah(judul="Manchester United kalah 2-3"), "X", [])[0]
+
+
+def test_berita_tertentu_boleh_terbit_ulang(tmp_path):
+    (tmp_path / "riwayat.json").write_text('{"tautan": ["http://a/2"]}', "utf-8")
+    k = Klien(naskah(), Temuan(masalah=[]), nilai())
+    hasil = jalankan(Penulis(k), tmp_path, KINI, FEED, ambil, ["http://a/2"])
+    assert json.loads((hasil / "draf.json").read_text("utf-8"))["tautan"] == ["http://a/2"]
+    with pytest.raises(GagalMenulis, match="tidak ada lagi"):
+        jalankan(Penulis(Klien()), tmp_path, KINI, FEED, ambil, ["http://a/9"])
