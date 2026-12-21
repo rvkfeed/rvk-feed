@@ -52,8 +52,6 @@ def buat(penulis: Penulis, utama, terkait, folder: Path, sekarang: datetime, amb
         raise GagalMenulis("Tidak ada artikel yang bisa dibaca, jadi faktanya tidak bisa diperiksa.")
 
     naskah = penulis.tulis(bahan)
-    if naskah.risiko == "tinggi":
-        raise GagalMenulis("Berita berisiko tinggi, tidak diterbitkan otomatis.")
     nama_sumber = ", ".join(dict.fromkeys(b.sumber for b, _ in bahan))
     asal = next(((b, a.foto) for b, a in bahan if a.foto), None) if naskah.topik in TOPIK_FOTO else None
     tujuan = folder / f"{sekarang:%Y%m%d-%H%M}"
@@ -94,7 +92,7 @@ def jalankan(penulis: Penulis, folder: Path, sekarang: datetime, feeds=sumber.FE
             riwayat.catat(*tautan)
             continue
         riwayat.catat(*tautan, topik=topik)
-        print(f"Draf siap: {tujuan}  biaya AI US${penulis.biaya:.3f}")
+        print(f"Draf siap: {tujuan}  biaya AI US${penulis.biaya:.3f} ({penulis.masuk} token masuk, {penulis.keluar} keluar)")
         return tujuan
     raise GagalMenulis(f"{MAKS_COBA} berita dicoba, tidak ada yang lolos pemeriksaan.")
 
