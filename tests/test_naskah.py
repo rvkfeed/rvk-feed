@@ -76,6 +76,13 @@ def test_artikel():
     assert a.foto == ["https://x.com/img/sepatu-merah-keren-banget-1.jpg?w=1"]
 
 
+def test_foto_diminta_lebih_besar():
+    foto = lambda u: urai(f'<meta property="og:image" content="{u}">', "https://x.com/a").foto[0]
+    assert foto("https://variety.com/wp-content/uploads/a.jpg?w=1000&amp;h=667&amp;crop=1").endswith("a.jpg?w=1200")
+    assert foto("https://akcdn.detik.net.id/visual/a.jpeg?w=650&amp;q=80").endswith("a.jpeg?w=1200&q=80")
+    assert foto("https://lain.com/a.jpg?w=650").endswith("?w=650")
+
+
 def test_artikel_tanpa_foto():
     assert urai(f"<article><p>{P}</p></article>", "https://x.com/a").foto == []
 

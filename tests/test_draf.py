@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from buat_draf import jalankan
-from rvk.gambar import chrome, susun
-from rvk.penulis import GagalMenulis, Penulis, Pilihan, Poin, Temuan
+from rvk.gambar import Foto, chrome, susun
+from rvk.penulis import GagalMenulis, NilaiFoto, Penulis, Pilihan, PilihanFoto, Poin, Temuan
 from rvk.unggah import GagalUnggah, simpan_github, terbitkan, unggah_draf
 from tests.test_naskah import KINI, MATERI, Klien, naskah, rss
 
@@ -35,12 +35,17 @@ FEED = [("Hypebeast", "feed")]
 PILIH = Pilihan(nomor=1, terkait=[2], alasan="ramai")
 
 
-@pytest.mark.parametrize("topik,ada_foto", [("FILM", False), ("SNEAKER", True)])
-def test_ujung_ke_ujung(tmp_path, topik, ada_foto):
-    hasil = jalankan(Penulis(Klien(PILIH, naskah(topik=topik), Temuan(masalah=[]))), tmp_path, KINI, FEED, ambil)
+def nilai(layak=True, nomor=1):
+    return PilihanFoto(foto=[NilaiFoto(nomor=nomor, alasan="", layak=layak, fokus_x=50, fokus_y=120, aman_dipotong=False)])
+
+
+@pytest.mark.parametrize("foto,ada_foto", [(nilai(), True), (nilai(layak=False), False), (nilai(nomor=9), False), ("refusal", False)])
+def test_ujung_ke_ujung(tmp_path, foto, ada_foto):
+    hasil = jalankan(Penulis(Klien(PILIH, naskah(), Temuan(masalah=[]), foto)), tmp_path, KINI, FEED, ambil)
     assert [ukuran_jpeg(hasil / f"slide-{i}.jpg") for i in (1, 2, 3)] == [(1080, 1350)] * 3
-    assert "Sumber: Hypebeast" in (hasil / "caption.txt").read_text("utf-8")
+    assert "Courtesy of Hypebeast" in (hasil / "caption.txt").read_text("utf-8")
     assert bool(json.loads((hasil / "draf.json").read_text("utf-8"))["asal_foto"]) is ada_foto
+    assert json.loads((tmp_path / "riwayat.json").read_text("utf-8"))["tata"] == "tengah"  # sampul berikutnya berganti
     # kedua berita tentang peristiwa yang sama tidak diusulkan lagi
     assert jalankan(Penulis(Klien()), tmp_path, KINI, FEED, ambil) is None
 
@@ -70,13 +75,13 @@ def test_menyerah_setelah_tiga_berita(tmp_path):
         jalankan(Penulis(Klien(*bahaya * 3)), tmp_path, KINI, FEED, banyak)
 
 
-@pytest.mark.parametrize("topik", ["FILM", "SNEAKER"])
-def test_teks_panjang_tetap_muat(tmp_path, topik):
+@pytest.mark.parametrize("jumlah,tata", [(0, "bawah"), (2, "bawah"), (1, "tengah"), (3, "tengah")])
+def test_teks_panjang_tetap_muat(tmp_path, jumlah, tata):
     n = naskah(
-        topik=topik, judul=" ".join(["PERTANGGUNGJAWABAN"] * 10), subjudul=" ".join(["internasional"] * 12),
+        judul=" ".join(["PERTANGGUNGJAWABAN"] * 10), subjudul=" ".join(["internasional"] * 12),
         poin=[Poin(sorotan="Penyelenggaraan internasional berkelanjutan sepenuhnya", keterangan=" ".join(["internasional"] * 16))] * 3,
         judul_penutup=" ".join(["PERTANGGUNGJAWABAN"] * 6), isi_penutup=" ".join(["internasional"] * 30))
-    for html in susun(n, "Rolling Stone, CNBC Indonesia, CNN Indonesia", [PNG], "via Hypebeast"):
+    for html in susun(n, "Rolling Stone, CNBC Indonesia, CNN Indonesia", [Foto(PNG)] * jumlah, tata):
         dom = chrome(html, "--dump-dom", kerja=tmp_path)
         muat = re.findall(r'data-muatkah="(\w+)"', dom)
         assert muat and set(muat) == {"true"}
@@ -85,7 +90,7 @@ def test_teks_panjang_tetap_muat(tmp_path, topik):
 
 def test_risiko_tinggi_diganti_berita_lain(tmp_path):
     satu = Pilihan(nomor=1, terkait=[], alasan="")
-    k = Klien(satu, naskah(risiko="tinggi"), satu, naskah(topik="SEPAK BOLA"), Temuan(masalah=[]))
+    k = Klien(satu, naskah(risiko="tinggi"), satu, naskah(topik="SEPAK BOLA"), Temuan(masalah=[]), nilai())
     hasil = jalankan(Penulis(k), tmp_path, KINI, FEED, ambil)
     assert json.loads((hasil / "draf.json").read_text("utf-8"))["tautan"] == ["http://a/2"]
     assert json.loads((tmp_path / "riwayat.json").read_text("utf-8"))["topik"] == ["SEPAK BOLA"]
@@ -140,5 +145,9 @@ def test_riwayat_disimpan_sebelum_terbit(tmp_path):
 
 
 def test_karakter_khusus():
-    html = susun(naskah(judul='<b>A&B</b> "x"'), "H&M", [], "")[0]
+    html = susun(naskah(judul='<b>A&B</b> "x"'), "H&M", [])[0]
     assert "&lt;b&gt;A&amp;B&lt;/b&gt;" in html and "H&amp;M" in html
+
+
+def test_skor_tidak_terpenggal():
+    assert "2\u2060-\u20603" in susun(naskah(judul="Manchester United kalah 2-3"), "X", [])[0]
